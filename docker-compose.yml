@@ -1,0 +1,60 @@
+services:
+  # ─────────────────────────────────────────────
+  # Ollama — serves open models locally
+  # ─────────────────────────────────────────────
+  ollama:
+    image: ollama/ollama:latest
+    container_name: ollama
+    restart: unless-stopped
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    environment:
+      - OLLAMA_NUM_CTX=${OLLAMA_NUM_CTX:-32768}
+      - OLLAMA_ORIGINS=*
+      - OLLAMA_HOST=0.0.0.0
+    # ── GPU SUPPORT ──────────────────────────────
+    # Uncomment ONE section below for GPU acceleration.
+
+    # OPTION A: NVIDIA GPU (Linux / Windows WSL2)
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: all
+    #           capabilities: [gpu]
+
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 30s
+
+  # ─────────────────────────────────────────────
+  # Open WebUI — ChatGPT-like interface
+  # ─────────────────────────────────────────────
+  open-webui:
+    image: ghcr.io/open-webui/open-webui:main
+    container_name: open-webui
+    restart: unless-stopped
+    depends_on:
+      ollama:
+        condition: service_healthy
+    ports:
+      - "${WEBUI_PORT:-3000}:8080"
+    volumes:
+      - open_webui_data:/app/backend/data
+    environment:
+      - OLLAMA_BASE_URL=http://ollama:11434
+      - WEBUI_SECRET_KEY=${WEBUI_SECRET_KEY}
+      - WEBUI_NAME=${WEBUI_NAME:-AI Workbench}
+      - OPENAI_API_BASE_URL=http://ollama:11434/v1
+      - OPENAI_API_KEY=ollama
+      - USER_AGENT=${USER_AGENT:-AI-Workbench/1.0}
+
+volumes:
+  ollama_data:
+  open_webui_data:
